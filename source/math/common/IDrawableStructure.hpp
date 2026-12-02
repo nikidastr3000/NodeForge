@@ -15,6 +15,9 @@ public:
     // но добавлен для совместимости с `const IDrawableStructure*` в GraphRender.
     virtual std::vector<Edge> getEdges() const = 0;
     virtual std::vector<NodeValue> getNodes() const = 0;
+
+    virtual std::size_t getNodeCount() const { return getNodes().size(); }
+    virtual std::size_t getEdgeCount() const { return getEdges().size(); }
 };
 
 } // namespace math::common

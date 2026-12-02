@@ -10,12 +10,14 @@ int Graph::addNode() {
             node.isAlive = true;
             node.value = node.id;
             node.neighbours.clear();
+            aliveNodeCount++;
             return node.id;
         }
     }
 
     int newId = nextId++;
     nodes.emplace_back(newId, newId);
+    aliveNodeCount++;
     return newId;
 }
 
@@ -34,6 +36,7 @@ void Graph::addEdge(int fromId, int toId) {
 
     nodes[fromId].neighbours.emplace_back(toId);
     nodes[toId].neighbours.emplace_back(fromId);    //delete this line, if the graph is directed
+    edgeCount++;
 }
 
 void Graph::removeNode(int id) {
@@ -44,10 +47,12 @@ void Graph::removeNode(int id) {
 
     for (int neighbourId: nodes[id].neighbours) {
         std::erase(nodes[neighbourId].neighbours, id);
+        edgeCount--;
     }
     nodes[id].isAlive = false;
     nodes[id].neighbours.clear();
     nodes[id].value = 0;
+    aliveNodeCount--;
 }
 
 void Graph::removeEdge(int fromId, int toId) {
@@ -64,6 +69,8 @@ void Graph::removeEdge(int fromId, int toId) {
 
     std::erase(nodes[fromId].neighbours, toId);
     std::erase(nodes[toId].neighbours, fromId);     //delete this line, if the graph is directed
+
+    edgeCount--;
 }
 
 bool Graph::hasEdge(int fromId, int toId) const {
@@ -109,6 +116,30 @@ std::vector<math::common::NodeValue> Graph::getNodes() const {
     }
 
     return valueNodes;
+}
+
+std::size_t Graph::getNodeCount() const {
+    return aliveNodeCount;
+}
+
+std::size_t Graph::getEdgeCount() const {
+    return edgeCount;
+}
+
+int Graph::getNodeValue(int id) const {
+    assert(id >= 0 && "id cannot be negative");
+    assert(id < nodes.size() && "id has to be in the range");
+    assert(nodes[id].isAlive && "the node has to be alive");
+
+    return nodes[id].value;
+}
+void Graph::setNodeValue(int id, int value) {
+    assert(id >= 0 && "id cannot be negative");
+    assert(id < nodes.size() && "id has to be in the range");
+    assert(nodes[id].isAlive && "the node has to be alive");
+
+    nodes[id].value = value;
+
 }
 
 void Graph::rebuild(const std::vector<math::common::NodeValue>& /*nodes*/,

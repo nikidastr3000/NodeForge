@@ -86,6 +86,11 @@ void GraphRender::renderPreviewEdge(sf::RenderTarget& target, int fromNodeId, sf
     target.draw(line, 2, sf::Lines);
 }
 
+bool GraphRender::loadFont(const std::string &path) {
+    isFontLoaded = nodeValueFont.loadFromFile(path);
+    return isFontLoaded;
+}
+
 void GraphRender::renderNodes(sf::RenderTarget& target, std::optional<int> selectedNodeId) const {
     std::vector<math::common::NodeValue> nodes = drawableStructure->getNodes();
     for (const math::common::NodeValue& node: nodes) {
@@ -96,25 +101,52 @@ void GraphRender::renderNodes(sf::RenderTarget& target, std::optional<int> selec
 
         const bool isSelected = (node.id == selectedNodeId);
 
-        renderNode(target, iterator->second, isSelected); //TODO: add a node value as parameter
+        renderNode(target, iterator->second, node.value, isSelected);
     }
 }
 
-void GraphRender::renderNode(sf::RenderTarget& target, const graphics::NodeVisual& node, bool isSelected) const {
+void GraphRender::renderNode(sf::RenderTarget& target, const graphics::NodeVisual& node, int value, bool isSelected) const {
+    //NODE(sf::circle)
     sf::CircleShape circle(node.radius);
     circle.setOrigin(node.radius, node.radius);
-    circle.setFillColor(DEFAULT_NODE_COLOR);        //TODO: change for different color for every node
+    circle.setFillColor(DEFAULT_NODE_COLOR);        //change for different color for every node(if needed)
     circle.setPosition(node.x, node.y);
 
     if (isSelected) {
         circle.setOutlineThickness(3.f);
         circle.setOutlineColor(sf::Color(255, 165, 0));
     } else {
-        circle.setOutlineThickness(1.5f);
+        circle.setOutlineThickness(2.f);
         circle.setOutlineColor(sf::Color(30, 40, 60));
     }
 
     target.draw(circle);
+
+    //VALUE(sf::text)
+    if (!isFontLoaded)
+        return;
+
+    sf::Text label;
+    label.setFont(nodeValueFont);
+    label.setString(std::to_string(value));
+    label.setCharacterSize(DEFAULT_NODE_FONT_SIZE);
+    label.setFillColor(DEFAULT_NODE_TEXT_COLOR);
+
+    const sf::FloatRect bounds = label.getLocalBounds();
+    label.setOrigin(
+        bounds.left + bounds.width / 2.f,
+        bounds.top + bounds.height / 2.f
+    );  //bounds.left and bounds.top are the margins, that has to be counted
+    label.setPosition(node.x, node.y);
+
+    //scale the value label, so the whole number will fit in the circle(node)
+    const float maxTextWidth = node.radius * 1.6f;
+    if (bounds.width > maxTextWidth && bounds.width > 0.f) {
+        const float scale = maxTextWidth / bounds.width;
+        label.setScale(scale, scale);
+    }
+
+    target.draw(label);
 }
 
 void GraphRender::renderEdges(sf::RenderTarget& target) const {

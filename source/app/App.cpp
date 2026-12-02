@@ -1,6 +1,7 @@
 #include "app/App.hpp"
 
 #include <iostream>
+#include <algorithm>
 
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Window/Keyboard.hpp>
@@ -18,6 +19,8 @@ constexpr float DEFAULT_CAMERA_SPEED = 300.f;    //in pixels/second
 
 constexpr float DOUBLE_CLICK_MAX_SECONDS = 0.35f;
 constexpr int DOUBLE_CLICK_MAX_DISTANCE_PX = 6;
+
+constexpr float DEFAULT_RIGHT_PANEL_SIZE = 0.22f;   //ratio of the main window size
 
 } // anonym namespace - the variables can be seen only in this file
 
@@ -54,16 +57,26 @@ int App::run() {
 }
 
 bool App::init() {
+    macWindowFix.attach(window.getSystemHandle());
+
     if (!ImGui::SFML::Init(window)) {
         std::cerr << "Failed to initialize ImGui-SFML\n";
         return false;
     }
-
     isImGuiInitialized = true;
+
+
+    if (!graphRender.loadFont("assets/fonts/Roboto-Medium.ttf")) {
+        std::cerr << "Failed to load node font\n";
+        return false;
+    }
+
     return true;
 }
 
 void App::shutdown() {
+    macWindowFix.detach();
+
     if (isImGuiInitialized) {
         ImGui::SFML::Shutdown();
         isImGuiInitialized = false;
@@ -95,6 +108,7 @@ void App::processEvents() {
 
         // 1. Системные события окна обрабатываются всегда
         if (event.type == sf::Event::Closed) {
+            macWindowFix.detach();
             window.close();
             continue;
         }
@@ -143,13 +157,15 @@ void App::update(sf::Time dt) {
 }
 
 void App::buildUI() {
-    ImGui::Begin("NodeForge");
-    ImGui::Text("Mode: %s", mode == AppMode::GraphEdit ? "Graph Editing" : "Tree Algorithm");
-    ImGui::Text("Nodes: %zu", graph.getNodes().size());
+    //ImGui::ShowDemoWindow();
 
     // TODO: Панель переключения режимов, ввод value, кнопки добавления/удаления и управления алгоритмами
-    ImGui::End();
+    buildRightPanel();
+
+    //ImGui::End();
 }
+
+
 
 void App::render() {
     window.clear(sf::Color::White);
@@ -192,6 +208,106 @@ void App::updateCamera(sf::Time dt) {
 }
 
 
+// help buildUI functions
+
+void App::buildRightPanel() {
+    const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+    const float panelWidth = std::clamp(displaySize.x * DEFAULT_RIGHT_PANEL_SIZE, 240.f, 420.f);
+
+    ImGui::SetNextWindowPos(ImVec2(displaySize.x - panelWidth, 0.f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(panelWidth, displaySize.y), ImGuiCond_Always);
+
+    const ImGuiWindowFlags panelFlags =
+        ImGuiWindowFlags_NoMove |      // нельзя утащить мышкой
+        ImGuiWindowFlags_NoResize |    // нельзя менять размер мышкой
+        ImGuiWindowFlags_NoCollapse;   // убрать встроенную стрелочку сворачивания
+
+    // Чтобы у пристыкованной панели были прямые углы без скругления
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+
+    if (ImGui::Begin("NodeForge", nullptr, panelFlags)) {
+        ImGui::SeparatorText("Status");
+        ImGui::SetItemTooltip("General info");
+        buildStatusSection();
+        ImGui::Spacing();
+        ImGui::Spacing();
+
+
+        ImGui::SeparatorText("Editor Setting");
+        ImGui::SetItemTooltip("General settings");
+        buildEditorSettings();
+        ImGui::Spacing();
+        ImGui::Spacing();
+
+        ImGui::SeparatorText("Selected Node");
+        ImGui::SetItemTooltip("Info about selected Node");
+        buildSelectedNodeSection();
+
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+}
+
+void App::buildStatusSection() {
+    const char* sMode = "Empty";
+    const char* sTooltip = "Empty";
+    switch (mode) {
+        case AppMode::GraphEdit:
+            sMode = "Edit";
+            sTooltip = "Mode, when you can edit the tree on the screen";
+            break;
+        case AppMode::TreeAlgorithm:
+            sMode = "Algorithm";
+            sTooltip = "Mode, when you have a valid tree on the screen, so you can run algorithms";
+            break;
+    }
+
+    ImGui::Text("%s Mode", sMode);
+    ImGui::SetItemTooltip("%s", sTooltip);
+
+    ImGui::Spacing();
+    ImGui::Spacing();
+
+    if (ImGui::BeginTable("##status_counts", 2, ImGuiTableFlags_BordersInnerV)) {
+        ImGui::TableNextRow();
+
+        ImGui::TableNextColumn();
+        ImGui::Text("Nodes: %zu", graph.getNodes().size());
+
+        ImGui::TableNextColumn();
+        ImGui::Text("Edges: %zu", graph.getEdges().size());
+
+        ImGui::EndTable();
+    }
+
+}
+
+void App::buildEditorSettings() {
+    ImGui::Checkbox("Create node on edge drop", &settings.createNodeOnEdgeDrop);
+    ImGui::Checkbox("Delete selected node with backspace or delete", &settings.deleteNodeWithBackSpace);
+}
+
+void App::buildSelectedNodeSection() {
+    if (!selectedNodeId.has_value()) {
+        ImGui::Text("No node is selected!");
+        return;
+    }
+
+    int value = graph.getNodeValue(selectedNodeId.value());
+    if (ImGui::InputInt("Value", &value)) {
+        graph.setNodeValue(selectedNodeId.value(), value);
+    }
+
+    ImGui::Spacing();
+
+    const float fullWidth = ImGui::GetContentRegionAvail().x;
+    if (ImGui::Button("Delete", ImVec2(fullWidth, 0.f))) {
+        deleteSelectedNode();
+    }
+}
+
+
+// Handlers
 void App::handleMouseButtonPressed(const sf::Event::MouseButtonEvent& mouseEvent) {
     // TODO: Перевести пиксели в мировые координаты через window.mapPixelToCoords(pixelPos, canvasView)
     // и обработать выбор/создание вершины или старт перетаскивания
@@ -288,7 +404,7 @@ void App::handleMouseButtonReleased(const sf::Event::MouseButtonEvent& mouseEven
                     }
                 }
                 // Исход 2: отпустили на той же вершине (*targetId == fromId) -> ничего не делаем (отмена)
-            } else if (createNodeOnEdgeDrop) {
+            } else if (settings.createNodeOnEdgeDrop) {
                 // Исход 3 (бонус для быстрой сборки деревьев):
                 // отпустили на пустом месте -> создаём новую вершину и сразу соединяем
                 const int newId = graph.addNode();
@@ -321,20 +437,14 @@ void App::handleMouseMoved(const sf::Event::MouseMoveEvent& mouseEvent) {
 void App::handleKeyPressed(const sf::Event::KeyEvent& keyEvent) {
     // TODO: Горячие клавиши холста (например, удаление выбранной вершины по Delete/BackSpace)
 
-    if (keyEvent.code == sf::Keyboard::Delete || keyEvent.code == sf::Keyboard::BackSpace) {
-        if (!selectedNodeId.has_value() || mode != AppMode::GraphEdit) {
-            return;
-        }
+    if (keyEvent.code == sf::Keyboard::F11 ||
+        (keyEvent.code == sf::Keyboard::F && keyEvent.control && keyEvent.system)) {
+        toggleMacFullscreen(window.getSystemHandle());
+        return;
+    }
 
-        const int idToDelete= *selectedNodeId;
-        graph.removeNode(idToDelete);
-        graphRender.removeNodeVisual(idToDelete);
-        selectedNodeId = std::nullopt;
-
-        if (interactionNodeId == idToDelete) {
-            interactionState = InteractionState::Idle;
-            interactionNodeId = std::nullopt;
-        }
+    if ((keyEvent.code == sf::Keyboard::Delete || keyEvent.code == sf::Keyboard::BackSpace) && settings.deleteNodeWithBackSpace) {
+        deleteSelectedNode();
     }
 
     if (keyEvent.code == sf::Keyboard::Escape && interactionState == InteractionState::CreatingEdge) {
@@ -343,4 +453,23 @@ void App::handleKeyPressed(const sf::Event::KeyEvent& keyEvent) {
     }
 }
 
+void App::deleteSelectedNode() {
+    if (!selectedNodeId.has_value() || mode != AppMode::GraphEdit) {
+        return;
+    }
+
+    const int idToDelete = *selectedNodeId;
+    deleteNode(idToDelete);
+    selectedNodeId = std::nullopt;
+
+    if (interactionNodeId == idToDelete) {
+        interactionState = InteractionState::Idle;
+        interactionNodeId = std::nullopt;
+    }
+}
+
+void App::deleteNode(int idToDelete) {
+    graph.removeNode(idToDelete);
+    graphRender.removeNodeVisual(idToDelete);
+}
 } // namespace app

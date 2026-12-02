@@ -2,6 +2,9 @@
 
 #include <optional>
 #include <unordered_map>
+#include <string>
+
+#include <SFML/Graphics/Font.hpp>
 #include <SFML/System/Vector2.hpp>
 
 #include "graphics/NodeVisual.hpp"
@@ -21,6 +24,9 @@ class GraphRender {
 private:
     std::unordered_map<int, NodeVisual> visualNodes;
     const math::common::IDrawableStructure* drawableStructure = nullptr;
+
+    sf::Font nodeValueFont;
+    bool isFontLoaded = false;
 
 public:
     // TODO: Расхождение с Sequence Diagram (шаг 11): вызывается `addNodeVisual(id)` с 1 аргументом,
@@ -43,9 +49,12 @@ public:
 
     void renderPreviewEdge(sf::RenderTarget& target, int fromNodeId, sf::Vector2f toWorldPos) const;
 
+    bool loadFont(const std::string& path);
+
+
 private:
     void renderNodes(sf::RenderTarget& target, std::optional<int> selectedNodeId) const;
-    void renderNode(sf::RenderTarget& target, const graphics::NodeVisual& node, bool isSelected) const;
+    void renderNode(sf::RenderTarget& target, const graphics::NodeVisual& node, int value, bool isSelected) const;
 
     void renderEdges(sf::RenderTarget& target) const;
     void renderEdge(const math::common::Edge& edge, sf::RenderTarget& target) const;

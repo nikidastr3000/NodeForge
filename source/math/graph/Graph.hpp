@@ -14,6 +14,9 @@ private:
     std::vector<Node> nodes = {};
     int nextId = 0;
 
+    std::size_t aliveNodeCount = 0;
+    std::size_t edgeCount = 0;
+
 public:
     int addNode();
     void addEdge(int fromId, int toId);
@@ -25,6 +28,13 @@ public:
 
     std::vector<math::common::Edge> getEdges() const override;
     std::vector<math::common::NodeValue> getNodes() const override;
+
+    std::size_t getNodeCount() const override;
+    std::size_t getEdgeCount() const override;
+
+    int getNodeValue(int id) const;
+    void setNodeValue(int id, int value);
+
     void rebuild(const std::vector<math::common::NodeValue>& nodes, const std::vector<math::common::Edge>& edges);
 
 

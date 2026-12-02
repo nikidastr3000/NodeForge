@@ -66,3 +66,18 @@ target_link_libraries(NodeForge PRIVATE
     ImGui-SFML::ImGui-SFML
 )
 
+if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(NodeForge PRIVATE source/app/MacWindowFix.mm)
+    set_source_files_properties(source/app/MacWindowFix.mm PROPERTIES
+        COMPILE_OPTIONS "-fobjc-arc"
+    )
+    target_link_libraries(NodeForge PRIVATE "-framework Cocoa")
+endif()
+
+add_custom_command(TARGET NodeForge POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets
+        $<TARGET_FILE_DIR:NodeForge>/assets
+)
+

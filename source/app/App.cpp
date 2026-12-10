@@ -20,7 +20,7 @@ constexpr float DEFAULT_CAMERA_SPEED = 300.f;    //in pixels/second
 constexpr float DOUBLE_CLICK_MAX_SECONDS = 0.35f;
 constexpr int DOUBLE_CLICK_MAX_DISTANCE_PX = 6;
 
-constexpr float DEFAULT_RIGHT_PANEL_SIZE = 0.22f;   //ratio of the main window size
+constexpr float DEFAULT_RIGHT_PANEL_SIZE = 0.50f;   //ratio of the main window size
 
 } // anonym namespace - the variables can be seen only in this file
 
@@ -232,7 +232,6 @@ void App::buildRightPanel() {
         ImGui::Spacing();
         ImGui::Spacing();
 
-
         ImGui::SeparatorText("Editor Setting");
         ImGui::SetItemTooltip("General settings");
         buildEditorSettings();
@@ -242,7 +241,14 @@ void App::buildRightPanel() {
         ImGui::SeparatorText("Selected Node");
         ImGui::SetItemTooltip("Info about selected Node");
         buildSelectedNodeSection();
+        ImGui::Spacing();
+        ImGui::Spacing();
 
+        ImGui::SeparatorText("Algorithm Section");
+        ImGui::SetItemTooltip("Algorithms");
+        buildAlgorithmSection();
+        ImGui::Spacing();
+        ImGui::Spacing();
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -272,10 +278,10 @@ void App::buildStatusSection() {
         ImGui::TableNextRow();
 
         ImGui::TableNextColumn();
-        ImGui::Text("Nodes: %zu", graph.getNodes().size());
+        ImGui::Text("Nodes: %zu", graph.getNodeCount());
 
         ImGui::TableNextColumn();
-        ImGui::Text("Edges: %zu", graph.getEdges().size());
+        ImGui::Text("Edges: %zu", graph.getEdgeCount());
 
         ImGui::EndTable();
     }
@@ -296,6 +302,8 @@ void App::buildSelectedNodeSection() {
     int value = graph.getNodeValue(selectedNodeId.value());
     if (ImGui::InputInt("Value", &value)) {
         graph.setNodeValue(selectedNodeId.value(), value);
+
+        invalidateValidation();
     }
 
     ImGui::Spacing();
@@ -303,6 +311,87 @@ void App::buildSelectedNodeSection() {
     const float fullWidth = ImGui::GetContentRegionAvail().x;
     if (ImGui::Button("Delete", ImVec2(fullWidth, 0.f))) {
         deleteSelectedNode();
+    }
+}
+
+void App::buildAlgorithmSection() {
+    if (!selectedNodeId.has_value()) {
+        ImGui::Text("No node is selected!");
+        return;
+    }
+
+    if (ImGui::BeginTable("##status_counts", 2, ImGuiTableFlags_BordersInnerV)) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (ImGui::Button("Validate Tree")) {
+            validationResult = math::trees::validateTree(graph, selectedNodeId.value());
+        }
+
+        ImGui::TableNextColumn();
+        if (ImGui::Button("Build Tree")) {
+            activeTree = math::trees::Tree{};
+            if (auto* tree = std::get_if<math::trees::Tree>(&activeTree)) {
+                if (tree->buildFromGraph(graph, selectedNodeId.value())) {
+                    validationResult = {true, "The Tree was built successfully"};
+                }
+                else {
+                    validationResult = {false, "The Tree couldn't be built"};
+
+                }
+            }
+        }
+
+
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (ImGui::Button("Validate Binary Tree")) {
+            validationResult = math::trees::validateBinaryTree(graph, selectedNodeId.value());
+        }
+
+        ImGui::TableNextColumn();
+        if (ImGui::Button("Build Binary Tree")) {
+            activeTree = math::trees::BinaryTree{};
+            if (auto* tree = std::get_if<math::trees::BinaryTree>(&activeTree)) {
+                if (tree->buildFromGraph(graph, selectedNodeId.value())) {
+                    validationResult = {true, "The Binary Tree was built successfully"};
+                }
+                else {
+                    validationResult = {false, "The Binary Tree couldn't be built"};
+
+                }
+            }
+        }
+
+
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (ImGui::Button("Validate Binary Search Tree")) {
+            validationResult = math::trees::validateBST(graph, selectedNodeId.value());
+        }
+
+        ImGui::TableNextColumn();
+        if (ImGui::Button("Build Binary Search Tree")) {
+            activeTree = math::trees::BinarySearchTree{};
+            if (auto* tree = std::get_if<math::trees::BinarySearchTree>(&activeTree)) {
+                if (tree->buildFromGraph(graph, selectedNodeId.value())) {
+                    validationResult = {true, "The Binary Search Tree was built successfully"};
+                }
+                else {
+                    validationResult = {false, "The Binary Search Tree couldn't be built"};
+
+                }
+            }
+        }
+
+        ImGui::EndTable();
+    }
+
+
+    if (validationResult.has_value()) {
+        ImGui::PushStyleColor(ImGuiCol_Text,
+            validationResult->isValid ? ImVec4(0.f, 1.f, 0.f, 1.f) : ImVec4(1.f, 0.f, 0.f, 1.f));
+        ImGui::TextWrapped("%s", validationResult->reason.c_str());
+        ImGui::PopStyleColor();
     }
 }
 
@@ -338,16 +427,18 @@ void App::handleMouseButtonPressed(const sf::Event::MouseButtonEvent& mouseEvent
 
     if (mouseEvent.button == sf::Mouse::Left) {
         if (hit.has_value()) {
-            selectedNodeId = hit;
+            setSelectedNode(hit);
+
             interactionNodeId = hit;
             interactionState = InteractionState::DraggingNode;
             dragOffset = graphRender.getNodePosition(hit.value()) - mouseWorldPos;
 
             hasPendingEmptyClick = false;
         } else {
-            interactionState = InteractionState::Idle;
-            selectedNodeId = std::nullopt;
+            setSelectedNode(std::nullopt);
+
             interactionNodeId = std::nullopt;
+            interactionState = InteractionState::Idle;
 
             const sf::Vector2i clickPixelPos(mouseEvent.x, mouseEvent.y);
             const int dx = clickPixelPos.x - lastEmptyClickPixelPos.x;
@@ -363,6 +454,8 @@ void App::handleMouseButtonPressed(const sf::Event::MouseButtonEvent& mouseEvent
                 graphRender.addNodeVisual(newId, mouseWorldPos.x, mouseWorldPos.y);
                 selectedNodeId = newId;
                 hasPendingEmptyClick = false;
+
+                invalidateValidation();
             }
             else {
                 lastEmptyClickPixelPos = clickPixelPos;
@@ -399,9 +492,14 @@ void App::handleMouseButtonReleased(const sf::Event::MouseButtonEvent& mouseEven
                 if (*targetId != fromId) {
                     if (graph.hasEdge(fromId, *targetId)) {
                         graph.removeEdge(fromId, *targetId);
+
+                        invalidateValidation();
                     } else {
                         graph.addEdge(fromId, *targetId);
+
+                        invalidateValidation();
                     }
+
                 }
                 // Исход 2: отпустили на той же вершине (*targetId == fromId) -> ничего не делаем (отмена)
             } else if (settings.createNodeOnEdgeDrop) {
@@ -411,6 +509,8 @@ void App::handleMouseButtonReleased(const sf::Event::MouseButtonEvent& mouseEven
                 graphRender.addNodeVisual(newId, mouseWorldPos.x, mouseWorldPos.y);
                 graph.addEdge(fromId, newId);
                 selectedNodeId = newId;
+
+                invalidateValidation();
             }
         }
 
@@ -453,6 +553,8 @@ void App::handleKeyPressed(const sf::Event::KeyEvent& keyEvent) {
     }
 }
 
+
+// Help Functions
 void App::deleteSelectedNode() {
     if (!selectedNodeId.has_value() || mode != AppMode::GraphEdit) {
         return;
@@ -471,5 +573,19 @@ void App::deleteSelectedNode() {
 void App::deleteNode(int idToDelete) {
     graph.removeNode(idToDelete);
     graphRender.removeNodeVisual(idToDelete);
+
+    invalidateValidation();
 }
+
+void App::setSelectedNode(std::optional<int> newId) {
+    if (selectedNodeId != newId) {
+        selectedNodeId = newId;
+        invalidateValidation();
+    }
+}
+
+void App::invalidateValidation() {
+    validationResult.reset();
+}
+
 } // namespace app

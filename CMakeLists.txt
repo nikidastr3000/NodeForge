@@ -43,6 +43,8 @@ endif()
 add_executable(NodeForge
     main.cpp
     source/app/App.cpp
+    source/app/TreeLayout.cpp
+    source/app/TreeLayout.hpp
     source/graphics/GraphRender.cpp
     source/graphics/NodeVisual.cpp
     source/math/graph/Graph.cpp
@@ -53,6 +55,7 @@ add_executable(NodeForge
     source/math/trees/BinaryTreeNode.cpp
     source/math/trees/Tree.cpp
     source/math/trees/TreeNode.cpp
+        source/math/trees/TreeValidator.cpp
 )
 
 target_include_directories(NodeForge PRIVATE

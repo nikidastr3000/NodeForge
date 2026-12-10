@@ -1,12 +1,14 @@
 #pragma once
 
+#include <memory>
+
 namespace math::trees {
 
 struct BinaryTreeNode {
-    int value = 0;
     int id = 0;
-    BinaryTreeNode* left = nullptr;
-    BinaryTreeNode* right = nullptr;
+    int value = 0;
+    std::unique_ptr<BinaryTreeNode> left;
+    std::unique_ptr<BinaryTreeNode> right;
     int height = 0;
 };
 

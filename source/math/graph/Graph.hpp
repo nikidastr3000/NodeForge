@@ -24,10 +24,14 @@ public:
     void removeNode(int id);
     void removeEdge(int fromId, int toId);
 
+
+    bool hasNode(int id) const;
     bool hasEdge(int fromId, int toId) const;
 
     std::vector<math::common::Edge> getEdges() const override;
     std::vector<math::common::NodeValue> getNodes() const override;
+
+    const std::vector<int>& getNeighbours(int id) const;
 
     std::size_t getNodeCount() const override;
     std::size_t getEdgeCount() const override;

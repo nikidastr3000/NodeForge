@@ -15,10 +15,12 @@ namespace math::trees {
 
 class BinaryTree : public math::common::IDrawableStructure {
 protected:
-    BinaryTreeNode* root = nullptr;
+    std::unique_ptr<BinaryTreeNode> root = nullptr;
 
 public:
-    void buildFromGraph(const math::graph::Graph* graph);
+    virtual bool buildFromGraph(const graph::Graph &graph, int rootId);
+
+    const BinaryTreeNode* getRoot() const;
 
     // TODO: На Class Diagram у BinaryTree объявлен `+ addNode(int):` с одним параметром,
     // тогда как у наследников BinarySearchTree и AVLTree — `+ addNode(int, int):`

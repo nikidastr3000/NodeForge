@@ -73,6 +73,16 @@ void Graph::removeEdge(int fromId, int toId) {
     edgeCount--;
 }
 
+bool Graph::hasNode(int id) const {
+    if (id < 0 || id >= nodes.size())
+        return false;
+
+    if (!nodes[id].isAlive)
+        return false;
+
+    return true;
+}
+
 bool Graph::hasEdge(int fromId, int toId) const {
     assert(fromId >= 0 && "fromId cannot be negative");
     assert(toId >= 0 && "toId cannot be negative");
@@ -116,6 +126,11 @@ std::vector<math::common::NodeValue> Graph::getNodes() const {
     }
 
     return valueNodes;
+}
+
+const std::vector<int> & Graph::getNeighbours(int id) const {
+    assert(hasNode(id) && "The node has to exist");
+    return nodes[id].neighbours;
 }
 
 std::size_t Graph::getNodeCount() const {

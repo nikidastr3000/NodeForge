@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <variant>
 
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/View.hpp>
@@ -11,6 +12,11 @@
 #include "app/MacWindowFix.hpp"
 #include "graphics/GraphRender.hpp"
 #include "math/graph/Graph.hpp"
+#include "math/trees/AVLTree.hpp"
+#include "math/trees/BinarySearchTree.hpp"
+#include "math/trees/BinaryTree.hpp"
+#include "math/trees/Tree.hpp"
+#include "math/trees/TreeValidator.hpp"
 
 namespace app {
 
@@ -32,6 +38,14 @@ struct EditorSettings {
     bool deleteNodeWithBackSpace = true;
 };
 
+using ActiveTree = std::variant<
+    std::monostate,             // дерева нет (режим GraphEdit)
+    math::trees::Tree,
+    math::trees::BinaryTree,
+    math::trees::BinarySearchTree,
+    math::trees::AVLTree
+    >;
+
 
 class App {
 private:
@@ -43,6 +57,7 @@ private:
 
     AppMode mode = AppMode::GraphEdit;
     math::graph::Graph graph;
+    ActiveTree activeTree;
     graphics::GraphRender graphRender;
 
     // Состояние интеракции пользователя на холсте
@@ -58,6 +73,9 @@ private:
 
     //editor settings
     EditorSettings settings;
+
+    //tree validator
+    std::optional<math::trees::ValidationResult> validationResult;
 
     // TODO: Позже добавить hoveredNodeId, draggedNodeId и экземпляр активного дерева (например, AVLTree)
 
@@ -92,6 +110,7 @@ private:
     void buildStatusSection();
     void buildEditorSettings();
     void buildSelectedNodeSection();
+    void buildAlgorithmSection();
 
     // Заготовки обработчиков ввода на холсте (вызываются с учётом WantCaptureMouse / WantCaptureKeyboard)
     void handleMouseButtonPressed(const sf::Event::MouseButtonEvent& mouseEvent);
@@ -102,6 +121,8 @@ private:
     //help functions
     void deleteSelectedNode();
     void deleteNode(int idToDelete);
+    void setSelectedNode(std::optional<int> newId);
+    void invalidateValidation();
 };
 
 } // namespace app

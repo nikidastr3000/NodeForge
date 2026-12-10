@@ -1,13 +1,14 @@
 #pragma once
 
 #include <vector>
+#include <memory>
 
 namespace math::trees {
 
 struct TreeNode {
-    int value = 0;
     int id = 0;
-    std::vector<TreeNode*> children;
+    int value = 0;
+    std::vector<std::unique_ptr<TreeNode>> children;
 };
 
 } // namespace math::trees

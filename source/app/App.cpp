@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <iostream>
 #include <type_traits>
+#include <cassert>
 
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Window/Keyboard.hpp>
@@ -85,20 +86,33 @@ void App::shutdown() {
 }
 
 void App::setupInitialScene() {
-    int id = graph.addNode();
-    graphRender.addNodeVisual(id, 100.f, 100.f);
+    auto createNode = [this](int value, float x, float y) {
+        const int id = graph.addNode();
+        graph.setNodeValue(id, value);
+        graphRender.addNodeVisual(id, x, y);
+        return id;
+    };
 
-    id = graph.addNode();
-    graphRender.addNodeVisual(id, 30.f, 30.f);
+    // Небольшое валидное BST (и AVL) из 6 вершин для удобного тестирования:
+    //        50
+    //       /  \
+    //     30    70
+    //    /  \     \
+    //  20    40    80
+    const int n50 = createNode(50, 200.f, 90.f);
+    const int n30 = createNode(30, 120.f, 165.f);
+    const int n70 = createNode(70, 305.f, 150.f);
+    const int n20 = createNode(20, 65.f, 260.f);
+    const int n40 = createNode(40, 175.f, 240.f);
+    const int n80 = createNode(80, 330.f, 265.f);
 
-    id = graph.addNode();
-    graphRender.addNodeVisual(id, 200.f, 30.f);
+    graph.addEdge(n50, n30);
+    graph.addEdge(n50, n70);
+    graph.addEdge(n30, n20);
+    graph.addEdge(n30, n40);
+    graph.addEdge(n70, n80);
 
-    graph.addEdge(0, 1);
-    graph.addEdge(1, 2);
-    graph.addEdge(2, 0);
-
-    selectedNodeId = 0;
+    selectedNodeId = n50;
 }
 
 void App::processEvents() {
@@ -272,6 +286,13 @@ void App::buildStatusSection() {
     ImGui::Text("%s Mode", sMode);
     ImGui::SetItemTooltip("%s", sTooltip);
 
+    if (mode == AppMode::TreeAlgorithm) {
+        ImGui::SameLine();
+        if (ImGui::Button("Back to Edit Mode")) {
+            exitTreeMode();
+        }
+    }
+
     ImGui::Spacing();
     ImGui::Spacing();
 
@@ -300,6 +321,7 @@ void App::buildSelectedNodeSection() {
         return;
     }
 
+    ImGui::BeginDisabled(mode != AppMode::GraphEdit);
     int value = graph.getNodeValue(selectedNodeId.value());
     if (ImGui::InputInt("Value", &value)) {
         graph.setNodeValue(selectedNodeId.value(), value);
@@ -313,16 +335,31 @@ void App::buildSelectedNodeSection() {
     if (ImGui::Button("Delete", ImVec2(fullWidth, 0.f))) {
         deleteSelectedNode();
     }
+
+    ImGui::EndDisabled();
 }
 
 //AI
 void App::buildAlgorithmSection() {
+    switch (mode) {
+        case AppMode::GraphEdit:
+            buildGraphEditAlgorithmSection(); // Validate* / Build* + validationResult
+            break;
+        case AppMode::TreeAlgorithm:
+            buildTreeAlgorithmSection();      // Re-align, позже Insert / Delete / Traversals
+            break;
+    }
+
+
+}
+
+void App::buildGraphEditAlgorithmSection() {
     if (!selectedNodeId.has_value()) {
         ImGui::Text("No node is selected!");
         return;
     }
 
-    if (ImGui::BeginTable("##status_counts", 2, ImGuiTableFlags_BordersInnerV)) {
+    if (ImGui::BeginTable("##tree_build_table", 2, ImGuiTableFlags_BordersInnerV)) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         if (ImGui::Button("Validate Tree")) {
@@ -336,9 +373,10 @@ void App::buildAlgorithmSection() {
                 validationResult = tree->buildFromGraph(graph, selectedNodeId.value());
                 if (!validationResult->isValid) {
                     activeTree = std::monostate{};
+                    graphRender.setDrawableStructure(&graph);
+                    mode = AppMode::GraphEdit;
                 } else {
-                    applyActiveTreeLayout();
-                    graphRender.setDrawableStructure(activeTree);
+                    enterTreeMode(tree);
                 }
             }
         }
@@ -357,8 +395,10 @@ void App::buildAlgorithmSection() {
                 validationResult = tree->buildFromGraph(graph, selectedNodeId.value());
                 if (!validationResult->isValid) {
                     activeTree = std::monostate{};
+                    graphRender.setDrawableStructure(&graph);
+                    mode = AppMode::GraphEdit;
                 } else {
-                    applyActiveTreeLayout();
+                    enterTreeMode(tree);
                 }
             }
         }
@@ -377,8 +417,10 @@ void App::buildAlgorithmSection() {
                 validationResult = tree->buildFromGraph(graph, selectedNodeId.value());
                 if (!validationResult->isValid) {
                     activeTree = std::monostate{};
+                    graphRender.setDrawableStructure(&graph);
+                    mode = AppMode::GraphEdit;
                 } else {
-                    applyActiveTreeLayout();
+                    enterTreeMode(tree);
                 }
             }
         }
@@ -395,12 +437,18 @@ void App::buildAlgorithmSection() {
     }
 }
 
+void App::buildTreeAlgorithmSection() {
+    ImGui::TextColored({0.0f, 1.0f, 1.0f, 1.0f},"Active tree: %s", getActiveTreeName());
+    ImGui::Spacing();
+
+    if (ImGui::Button("Re-align Tree")) {
+        applyActiveTreeLayout();
+    }
+}
+
 
 // Handlers
 void App::handleMouseButtonPressed(const sf::Event::MouseButtonEvent& mouseEvent) {
-    // TODO: Перевести пиксели в мировые координаты через window.mapPixelToCoords(pixelPos, canvasView)
-    // и обработать выбор/создание вершины или старт перетаскивания
-
     sf::Vector2f mouseWorldPos = window.mapPixelToCoords(
         sf::Vector2i(mouseEvent.x, mouseEvent.y),
         canvasView
@@ -469,8 +517,6 @@ void App::handleMouseButtonPressed(const sf::Event::MouseButtonEvent& mouseEvent
 }
 
 void App::handleMouseButtonReleased(const sf::Event::MouseButtonEvent& mouseEvent) {
-    // TODO: Сбросить состояние перетаскивания вершины / панорамирования камеры
-
     if (interactionState == InteractionState::DraggingNode && mouseEvent.button == sf::Mouse::Left) {
         interactionState = InteractionState::Idle;
         interactionNodeId = std::nullopt;
@@ -521,8 +567,6 @@ void App::handleMouseButtonReleased(const sf::Event::MouseButtonEvent& mouseEven
 }
 
 void App::handleMouseMoved(const sf::Event::MouseMoveEvent& mouseEvent) {
-    // TODO: Обновить hover и координаты перетаскиваемой вершины / камеры
-
     sf::Vector2f mouseWorldPos = window.mapPixelToCoords(
         sf::Vector2i(mouseEvent.x, mouseEvent.y),
         canvasView
@@ -535,8 +579,6 @@ void App::handleMouseMoved(const sf::Event::MouseMoveEvent& mouseEvent) {
 }
 
 void App::handleKeyPressed(const sf::Event::KeyEvent& keyEvent) {
-    // TODO: Горячие клавиши холста (например, удаление выбранной вершины по Delete/BackSpace)
-
     if (keyEvent.code == sf::Keyboard::F11 ||
         (keyEvent.code == sf::Keyboard::F && keyEvent.control && keyEvent.system)) {
         toggleMacFullscreen(window.getSystemHandle());
@@ -619,5 +661,53 @@ void App::applyActiveTreeLayout() {
             applyLayoutPositions(computeTreeLayout(tree, config));
         }
     }, activeTree);
+}
+
+const char * App::getActiveTreeName() const {
+    return std::visit([](const auto& tree) -> const char* {
+        using TreeType = std::decay_t<decltype(tree)>;
+
+        if constexpr (std::is_same_v<TreeType, math::trees::Tree>) {
+            return "Tree";
+        }else if constexpr (std::is_same_v<TreeType, math::trees::BinaryTree>) {
+            return "Binary Tree";
+        } else if constexpr (std::is_same_v<TreeType, math::trees::BinarySearchTree>) {
+            return "Binary Search Tree";
+        } else if constexpr (std::is_same_v<TreeType, math::trees::AVLTree>) {
+            return "AVL Tree";
+        } else {
+            return "None";
+        }
+    }, activeTree);
+}
+
+void App::enterTreeMode(const math::common::IDrawableStructure *tree) {
+    assert(tree && "Tree pointer cannot be null");
+
+    mode = AppMode::TreeAlgorithm;
+    interactionState = InteractionState::Idle;
+    interactionNodeId = std::nullopt;
+    hasPendingEmptyClick = false;
+
+    invalidateValidation();
+
+    graphRender.setDrawableStructure(tree);
+    applyActiveTreeLayout();
+}
+
+void App::exitTreeMode() {
+    std::visit([this](const auto& tree) {   //AI
+        using TreeType = std::decay_t<decltype(tree)>;
+        if constexpr (std::is_same_v<TreeType, std::monostate>) {
+            assert(false && "exitTreeMode called without an active tree");
+        } else {
+            graph.rebuild(tree.getNodes(), tree.getEdges());
+        }
+    }, activeTree);
+
+    graphRender.setDrawableStructure(&graph);
+    activeTree = std::monostate{};
+    mode = AppMode::GraphEdit;
+    invalidateValidation();
 }
 } // namespace app

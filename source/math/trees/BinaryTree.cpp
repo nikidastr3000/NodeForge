@@ -53,15 +53,51 @@ void BinaryTree::addNode(int /*value*/) {
 }
 
 std::vector<math::common::Edge> BinaryTree::getEdges() const {
-    // TODO: Sequence Diagram (шаг 14): вернуть список рёбер дерева в формате std::vector<Edge>
-    // для передачи в Graph::rebuild при возврате в режим редактирования ("editMode") и для отрисовки.
-    return {}; // TODO
+    if (!root) return {};
+
+    std::vector<math::common::Edge> edges;
+
+    std::queue<const BinaryTreeNode*> queue;
+    queue.push(root.get());
+
+    while (!queue.empty()) {
+        const BinaryTreeNode* current = queue.front(); queue.pop();
+
+        if (current->left) {
+            edges.emplace_back(current->id, current->left->id);
+            queue.push(current->left.get());
+        }
+        if (current->right) {
+            edges.emplace_back(current->id, current->right->id);
+            queue.push(current->right.get());
+        }
+    }
+
+    return edges;
 }
 
 std::vector<math::common::NodeValue> BinaryTree::getNodes() const {
-    // TODO: Sequence Diagram (шаг 13): вернуть список вершин дерева (id и value) в формате std::vector<NodeValue>
-    // для передачи в Graph::rebuild при возврате в режим редактирования ("editMode") и для отрисовки.
-    return {}; // TODO
+    if (!root) return {};
+
+    std::vector<math::common::NodeValue> nodes;
+
+    std::queue<const BinaryTreeNode*> queue;
+    queue.push(root.get());
+
+    while (!queue.empty()) {
+        const BinaryTreeNode* current = queue.front(); queue.pop();
+
+        nodes.emplace_back(current->id, current->value);
+
+        if (current->left) {
+            queue.push(current->left.get());
+        }
+        if (current->right) {
+            queue.push(current->right.get());
+        }
+    }
+
+    return nodes;
 }
 
 } // namespace math::trees

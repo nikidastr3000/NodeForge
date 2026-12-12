@@ -112,6 +112,9 @@ private:
     void buildEditorSettings();
     void buildSelectedNodeSection();
     void buildAlgorithmSection();
+    void buildGraphEditAlgorithmSection(); // Validate* / Build* + validationResult
+    void buildTreeAlgorithmSection();      // Re-align, позже Insert / Delete / Traversals
+
 
     // Заготовки обработчиков ввода на холсте (вызываются с учётом WantCaptureMouse / WantCaptureKeyboard)
     void handleMouseButtonPressed(const sf::Event::MouseButtonEvent& mouseEvent);
@@ -127,6 +130,12 @@ private:
 
     void applyLayoutPositions(const LayoutPositions& positions);
     void applyActiveTreeLayout();   //AI
+    const char* getActiveTreeName() const;
+
+
+    void enterTreeMode(const math::common::IDrawableStructure* tree);
+    void exitTreeMode();
+
 };
 
 } // namespace app

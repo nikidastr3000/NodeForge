@@ -42,20 +42,44 @@ const TreeNode* Tree::getRoot() const {
 }
 
 std::vector<math::common::Edge> Tree::getEdges() const {
-    // TODO: Обойти дерево от root и вернуть список рёбер в формате std::vector<Edge> для IDrawableStructure.
-    // (На Sequence Diagram класс Tree напрямую не участвует.)
+    if (!root) return {};
+
     std::vector<math::common::Edge> edges;
 
-    std::queue<TreeNode> queue;
-    // queue.push(root.);
+    std::queue<const TreeNode*> queue;
+    queue.push(root.get());
 
-    return {}; // TODO
+    while (!queue.empty()) {
+        const TreeNode* current = queue.front(); queue.pop();
+
+        for (const std::unique_ptr<TreeNode>& child: current->children) {
+            edges.emplace_back(current->id, child->id);
+            queue.push(child.get());
+        }
+    }
+
+    return edges;
 }
 
 std::vector<math::common::NodeValue> Tree::getNodes() const {
-    // TODO: Обойти дерево от root и вернуть список вершин (id и value) в формате std::vector<NodeValue> для IDrawableStructure.
-    // (На Sequence Diagram класс Tree напрямую не участвует.)
-    return {}; // TODO
+    if (!root) return {};
+
+    std::vector<math::common::NodeValue> nodes;
+
+    std::queue<const TreeNode*> queue;
+    queue.push(root.get());
+
+    while (!queue.empty()) {
+        const TreeNode* current = queue.front(); queue.pop();
+
+        nodes.emplace_back(current->id, current->value);
+
+        for (const std::unique_ptr<TreeNode>& child: current->children) {
+            queue.push(child.get());
+        }
+    }
+
+    return nodes;
 }
 
 } // namespace math::trees

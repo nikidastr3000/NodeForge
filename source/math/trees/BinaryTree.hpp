@@ -6,6 +6,7 @@
 #include "math/common/IDrawableStructure.hpp"
 #include "math/common/NodeValue.hpp"
 #include "math/trees/BinaryTreeNode.hpp"
+#include "math/trees/TreeValidator.hpp"
 
 namespace math::graph {
 class Graph;
@@ -18,7 +19,7 @@ protected:
     std::unique_ptr<BinaryTreeNode> root = nullptr;
 
 public:
-    virtual bool buildFromGraph(const graph::Graph &graph, int rootId);
+    virtual ValidationResult buildFromGraph(const graph::Graph& graph, int rootId);
 
     const BinaryTreeNode* getRoot() const;
 

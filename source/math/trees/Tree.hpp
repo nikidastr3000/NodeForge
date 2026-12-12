@@ -7,6 +7,7 @@
 #include "math/common/IDrawableStructure.hpp"
 #include "math/common/NodeValue.hpp"
 #include "math/trees/TreeNode.hpp"
+#include "math/trees/TreeValidator.hpp"
 
 namespace math::graph {
     class Graph;
@@ -22,7 +23,7 @@ public:
     // TODO: На Class Diagram указана заглушка `+ method(type): type` с неопределённым именем и типами.
     // Требуется уточнить сигнатуру метода или удалить шаблонный элемент диаграммы.
 
-    bool buildFromGraph(const math::graph::Graph&, int rootId);
+    ValidationResult buildFromGraph(const math::graph::Graph& graph, int rootId);
 
     const TreeNode* getRoot() const;
 

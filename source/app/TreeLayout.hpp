@@ -22,9 +22,9 @@ struct TreeLayoutConfig {
 using LayoutPositions = std::unordered_map<int, sf::Vector2f>;
 
 // Вычисляет целевые мировые координаты вершин для произвольного N-арного дерева (post-order по листьям).
-LayoutPositions computeTreeLayout(const math::trees::Tree& tree, const TreeLayoutConfig& config);
+LayoutPositions computeTreeLayout(const math::trees::Tree& tree, const TreeLayoutConfig& config);   //AI
 
 // Вычисляет целевые мировые координаты вершин для BinaryTree / BinarySearchTree / AVLTree (in-order).
-LayoutPositions computeTreeLayout(const math::trees::BinaryTree& tree, const TreeLayoutConfig& config);
+LayoutPositions computeTreeLayout(const math::trees::BinaryTree& tree, const TreeLayoutConfig& config); //AI
 
 } // namespace app

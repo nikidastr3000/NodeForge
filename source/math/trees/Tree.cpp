@@ -8,11 +8,11 @@
 
 namespace math::trees {
 
-bool Tree::buildFromGraph(const math::graph::Graph& graph, int rootId) {
+ValidationResult Tree::buildFromGraph(const math::graph::Graph& graph, int rootId) {
     ValidationResult res = validateTree(graph, rootId);
-    if (res.isValid == false) {
+    if (!res.isValid) {
         root.reset();
-        return false;
+        return res;
     }
 
     root = std::make_unique<TreeNode>(rootId, graph.getNodeValue(rootId));
@@ -34,7 +34,7 @@ bool Tree::buildFromGraph(const math::graph::Graph& graph, int rootId) {
         }
     }
 
-    return true;
+    return {true, "The Tree was built successfully"};
 }
 
 const TreeNode* Tree::getRoot() const {

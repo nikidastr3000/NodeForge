@@ -1,7 +1,8 @@
 #include "app/App.hpp"
 
-#include <iostream>
 #include <algorithm>
+#include <iostream>
+#include <type_traits>
 
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Window/Keyboard.hpp>
@@ -314,6 +315,7 @@ void App::buildSelectedNodeSection() {
     }
 }
 
+//AI
 void App::buildAlgorithmSection() {
     if (!selectedNodeId.has_value()) {
         ImGui::Text("No node is selected!");
@@ -331,12 +333,12 @@ void App::buildAlgorithmSection() {
         if (ImGui::Button("Build Tree")) {
             activeTree = math::trees::Tree{};
             if (auto* tree = std::get_if<math::trees::Tree>(&activeTree)) {
-                if (tree->buildFromGraph(graph, selectedNodeId.value())) {
-                    validationResult = {true, "The Tree was built successfully"};
-                }
-                else {
-                    validationResult = {false, "The Tree couldn't be built"};
-
+                validationResult = tree->buildFromGraph(graph, selectedNodeId.value());
+                if (!validationResult->isValid) {
+                    activeTree = std::monostate{};
+                } else {
+                    applyActiveTreeLayout();
+                    graphRender.setDrawableStructure(activeTree);
                 }
             }
         }
@@ -352,12 +354,11 @@ void App::buildAlgorithmSection() {
         if (ImGui::Button("Build Binary Tree")) {
             activeTree = math::trees::BinaryTree{};
             if (auto* tree = std::get_if<math::trees::BinaryTree>(&activeTree)) {
-                if (tree->buildFromGraph(graph, selectedNodeId.value())) {
-                    validationResult = {true, "The Binary Tree was built successfully"};
-                }
-                else {
-                    validationResult = {false, "The Binary Tree couldn't be built"};
-
+                validationResult = tree->buildFromGraph(graph, selectedNodeId.value());
+                if (!validationResult->isValid) {
+                    activeTree = std::monostate{};
+                } else {
+                    applyActiveTreeLayout();
                 }
             }
         }
@@ -373,12 +374,11 @@ void App::buildAlgorithmSection() {
         if (ImGui::Button("Build Binary Search Tree")) {
             activeTree = math::trees::BinarySearchTree{};
             if (auto* tree = std::get_if<math::trees::BinarySearchTree>(&activeTree)) {
-                if (tree->buildFromGraph(graph, selectedNodeId.value())) {
-                    validationResult = {true, "The Binary Search Tree was built successfully"};
-                }
-                else {
-                    validationResult = {false, "The Binary Search Tree couldn't be built"};
-
+                validationResult = tree->buildFromGraph(graph, selectedNodeId.value());
+                if (!validationResult->isValid) {
+                    activeTree = std::monostate{};
+                } else {
+                    applyActiveTreeLayout();
                 }
             }
         }
@@ -588,4 +588,36 @@ void App::invalidateValidation() {
     validationResult.reset();
 }
 
+void App::applyLayoutPositions(const LayoutPositions &positions) {
+    for (const auto& [id, pos]: positions) {
+        graphRender.setNodePosition(id, pos.x, pos.y);
+    }
+}
+
+void App::applyActiveTreeLayout() {
+    std::visit([this](const auto& tree) {
+        using TreeType = std::decay_t<decltype(tree)>;
+
+        if constexpr (std::is_same_v<TreeType, std::monostate>) {
+            return;
+        } else {
+            const auto* root = tree.getRoot();
+            if (!root) {
+                return;
+            }
+
+            TreeLayoutConfig config;
+            config.rootPosition = graphRender.getNodePosition(root->id);
+            config.verticalSpacing = graphics::DEFAULT_TREE_VERTICAL_SPACING;
+
+            if constexpr (std::is_base_of_v<math::trees::BinaryTree, TreeType>) {
+                config.horizontalSpacing = graphics::DEFAULT_BINARY_TREE_HORIZONTAL_SPACING;
+            } else {
+                config.horizontalSpacing = graphics::DEFAULT_TREE_HORIZONTAL_SPACING;
+            }
+
+            applyLayoutPositions(computeTreeLayout(tree, config));
+        }
+    }, activeTree);
+}
 } // namespace app

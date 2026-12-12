@@ -7,11 +7,11 @@
 
 namespace math::trees{
 
-bool BinaryTree::buildFromGraph(const graph::Graph &graph, int rootId) {
+ValidationResult BinaryTree::buildFromGraph(const graph::Graph& graph, int rootId) {
     ValidationResult res = validateBinaryTree(graph, rootId);
-    if (res.isValid == false) {
+    if (!res.isValid) {
         root.reset();
-        return false;
+        return res;
     }
 
     root = std::make_unique<BinaryTreeNode>(rootId, graph.getNodeValue(rootId));
@@ -39,7 +39,7 @@ bool BinaryTree::buildFromGraph(const graph::Graph &graph, int rootId) {
         }
     }
 
-    return true;
+    return {true, "The Binary Tree was built successfully"};
 
 }
 

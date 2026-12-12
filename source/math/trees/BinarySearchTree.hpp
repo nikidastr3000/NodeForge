@@ -10,7 +10,7 @@ private:
 
 public:
 
-    bool buildFromGraph(const graph::Graph &graph, int rootId) override;
+    ValidationResult buildFromGraph(const graph::Graph& graph, int rootId) override;
 
 
     virtual void addNode(int id, int value);

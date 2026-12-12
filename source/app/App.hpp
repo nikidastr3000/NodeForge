@@ -10,6 +10,7 @@
 #include <SFML/Window/Event.hpp>
 
 #include "app/MacWindowFix.hpp"
+#include "app/TreeLayout.hpp"
 #include "graphics/GraphRender.hpp"
 #include "math/graph/Graph.hpp"
 #include "math/trees/AVLTree.hpp"
@@ -123,6 +124,9 @@ private:
     void deleteNode(int idToDelete);
     void setSelectedNode(std::optional<int> newId);
     void invalidateValidation();
+
+    void applyLayoutPositions(const LayoutPositions& positions);
+    void applyActiveTreeLayout();   //AI
 };
 
 } // namespace app
